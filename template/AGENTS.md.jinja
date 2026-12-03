@@ -1,0 +1,36 @@
+# Study agent guide
+
+Read [README.md](README.md), [STYLE.md](STYLE.md), and [wiki/workflow.md](wiki/workflow.md).
+Use the current branch; do not create a branch by default. The integration branch
+is `{{ integration_branch }}`. Explicitly requested integration merges use
+`git merge --squash` and one descriptive commit with rationale and validation.
+
+## Ownership and environment
+
+- `src/project` contains editable local helpers, not a distributable product.
+- Use uv and the selected Python {{ minimum_python }}; keep environment definitions locked.
+- DVC entry scripts live in `stages`; other utilities in `scripts`.
+- Raw inputs in `data/raw` are versioned by `data/raw.dvc`. Never rewrite them
+  during computations or silently refresh their snapshot.
+- Stage outputs must be distinct paths beneath `data/proc` or `output`.
+- `data/aux`, notebook sources, and the wiki are Git-tracked.
+- Keep provenance, consumed parameter keys, scripts, helpers, and environment
+  dependencies current when changing computations. Never invent study findings.
+- No release tooling, generated CI, publishing, or changelog maintenance is used.
+
+## Validation
+
+Run checks appropriate to the change. `make check` validates source and pipeline
+structure without requiring data. Run relevant pre-commit hooks for edited files.
+`make test`, `make coverage`, and `make typecheck` are optional local-helper checks;
+coverage has no minimum threshold. For computational changes, use a small fixture
+or targeted `make repro STAGE=name` when inputs are available. Report missing data
+and unperformed validation. Do not reproduce the whole study for ordinary
+formatting, documentation, or helper-only changes.
+
+Use `make data-add` only for intentional, reviewed raw updates and `make repro`
+for guarded reproduction. Data transfers are explicit `make data-push`/`data-pull`
+actions. `make init` preserves recorded state and does not commit or transfer.
+
+Consult task-specific workflows in `.github/skills/`. Confirmed defects belong
+in `BUGS.md`; durable methods, provenance, and evidence belong in `wiki/`.

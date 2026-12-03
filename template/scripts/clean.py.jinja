@@ -1,0 +1,18 @@
+"""Remove only disposable tool caches."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+for name in (".ruff_cache", ".pytest_cache", ".mypy_cache", "htmlcov"):
+    path = ROOT / name
+    if path.is_symlink():
+        path.unlink()
+    elif path.is_dir():
+        shutil.rmtree(path)
+for name in ("src", "scripts", "stages", "tests", "notebooks"):
+    for path in (ROOT / name).rglob("__pycache__"):
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)

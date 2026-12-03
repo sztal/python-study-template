@@ -1,0 +1,3 @@
+# Declare consumed keys explicitly in each DVC stage.
+seed: 42
+# Add one mapping per computation as the study develops.

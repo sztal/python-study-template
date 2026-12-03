@@ -1,0 +1,103 @@
+"""Initialize or restore this study without replacing recorded state."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}import shutil
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def run(*args: str, capture: bool = False) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(args, cwd=ROOT, check=True, text=True, capture_output=capture)
+
+
+def main() -> None:
+    for executable in ("git", "uv"):
+        if shutil.which(executable) is None:
+            raise RuntimeError(f"Install {executable} and rerun make init.")
+    if Path.cwd().resolve() != ROOT or not (ROOT / "src/project").is_dir():
+        raise RuntimeError("Run make init from the study root containing src/project.")
+    settings = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["study"]
+    branch = settings["initial-branch"]
+    run("git", "check-ref-format", "--branch", branch, capture=True)
+    git = subprocess.run(
+        ["git", "rev-parse", "--show-toplevel"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    if git.returncode == 0:
+        if Path(git.stdout.strip()).resolve() != ROOT:
+            raise RuntimeError(
+                "An enclosing Git repository owns this directory. Move the study "
+                "outside it, or explicitly initialize a separate repository here."
+            )
+    elif (ROOT / ".git").exists():
+        raise RuntimeError(
+            "Broken .git state: repair the repository or worktree first."
+        )
+    else:
+        run("git", "init", "--initial-branch", branch)
+    for name in (
+        "data/raw",
+        "data/proc",
+        "data/aux",
+        "data/remote",
+        "output/tables",
+        "output/figures",
+        "output/notebooks",
+    ):
+        (ROOT / name).mkdir(parents=True, exist_ok=True)
+    if not (ROOT / "uv.lock").exists():
+        run("uv", "lock")
+    try:
+        run("uv", "sync", "--locked")
+    except subprocess.CalledProcessError as error:
+        raise RuntimeError(
+            "Locked environment setup failed. If pyproject.toml changed, run "
+            "uv lock, review uv.lock, then rerun make init. Otherwise repair the "
+            "reported interpreter, dependency, or network error."
+        ) from error
+    uv = ("uv", "run", "--locked")
+    if not (ROOT / ".dvc").exists():
+        run(*uv, "dvc", "init")
+    elif not (ROOT / ".dvc/config").is_file():
+        raise RuntimeError(
+            "Incomplete DVC setup: restore .dvc/config from Git; for an interrupted "
+            "first init, inspect .dvc and create an empty .dvc/config, then rerun. "
+            "Do not force-reinitialize or delete the cache."
+        )
+    run(*uv, "python", "scripts/dvc_adapter.py", "remote", settings["dvc-remote-url"])
+    run(*uv, "python", "scripts/pipeline.py", "check")
+    if not (ROOT / "data/raw.dvc").exists():
+        run(*uv, "dvc", "add", "data/raw")
+    # Pre-commit's migration mode preserves pre-existing hooks; never use --overwrite.
+    run(*uv, "pre-commit", "install")
+    run(
+        *uv,
+        "python",
+        "-m",
+        "ipykernel",
+        "install",
+        "--sys-prefix",
+        "--name",
+        "project",
+        "--display-name",
+        "Python (study)",
+    )
+    run(
+        *uv, "python", "-c", "import project; print('Local helpers:', project.__file__)"
+    )
+    print("Study initialized. Review Git changes; no commit or data transfer was made.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (RuntimeError, subprocess.CalledProcessError) as error:
+        sys.exit(str(error))

@@ -1,0 +1,27 @@
+"""Tests for local helper behavior."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}{% if minimum_python == '3.15' %}lazy from pathlib import Path
+{% else %}from typing import TYPE_CHECKING
+{% endif %}
+import pytest
+
+from project.params import load_params
+{% if minimum_python != '3.15' %}
+if TYPE_CHECKING:
+    from pathlib import Path
+{% endif %}
+
+def test_mapping(tmp_path: Path) -> None:
+    path = tmp_path / "params.yaml"
+    path.write_text("seed: 7\n", encoding="utf-8")
+    assert load_params(path) == {"seed": 7}
+
+
+@pytest.mark.parametrize("document", ["", "- a\n", "null", "42"])
+def test_rejects_non_mapping(tmp_path: Path, document: str) -> None:
+    path = tmp_path / "params.yaml"
+    path.write_text(document, encoding="utf-8")
+    with pytest.raises(ValueError, match="mapping"):
+        load_params(path)

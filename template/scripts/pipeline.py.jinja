@@ -1,0 +1,68 @@
+"""Validate output ownership and require explicit raw snapshots before repro."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}import argparse
+import json
+import os
+import subprocess
+import sys
+
+from dvc_adapter import ROOT, validate
+
+
+def require_raw_snapshot() -> None:
+    metadata = ROOT / "data/raw.dvc"
+    if not metadata.is_file():
+        raise ValueError("Raw snapshot is missing. Run make init or make data-add.")
+    result = subprocess.run(
+        ["uv", "run", "--locked", "dvc", "status", "--json", "data/raw.dvc"],
+        cwd=ROOT,
+        check=True,
+        text=True,
+        capture_output=True,
+    )
+    status = json.loads(result.stdout)
+    if not isinstance(status, dict):
+        raise ValueError("DVC returned an unexpected raw status document.")
+    if status:
+        # DVC returns exit status zero for both changed and missing inputs.
+        states = {
+            state
+            for changes in status.values()
+            for change in changes
+            if isinstance(change, dict)
+            for state in change.get("changed outs", {}).values()
+        }
+        if states & {"deleted", "not in cache"}:
+            raise ValueError(
+                "Raw inputs or their cache are missing. Run make data-pull or "
+                "follow wiki/data.md to acquire the recorded inputs. "
+                "Snapshot intentional replacements with make data-add."
+            )
+        raise ValueError(
+            "Raw inputs differ from their recorded snapshot. Review provenance "
+            "and run make data-add before reproduction. " + json.dumps(status)
+        )
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices=("check", "repro"))
+    args = parser.parse_args()
+    validate()
+    if args.command == "repro":
+        require_raw_snapshot()
+        command = ["uv", "run", "--locked", "dvc", "repro"]
+        if stage := os.environ.get("STUDY_STAGE"):
+            command.extend(["--", stage])
+        subprocess.run(command, cwd=ROOT, check=True)
+    else:
+        print("Pipeline output ownership is valid.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as error:
+        sys.exit(f"Pipeline validation: {error}")

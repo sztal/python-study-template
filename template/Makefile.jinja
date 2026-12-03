@@ -1,0 +1,44 @@
+.DEFAULT_GOAL := help
+UV := uv run --locked
+export STUDY_STAGE = $(STAGE)
+
+.PHONY: help init data-add data-status data-pull data-push repro dag lint format check test coverage typecheck clean
+help:
+	@echo "init | data-add | data-status | data-pull | data-push | repro [STAGE=name] | dag"
+	@echo "lint | format | check | test | coverage | typecheck | clean"
+init:
+	uv run --no-project --python {{ minimum_python }} scripts/init.py
+data-add:
+	$(UV) python scripts/pipeline.py check
+	$(UV) dvc add data/raw
+data-status:
+	$(UV) dvc status
+data-pull:
+	$(UV) dvc pull
+data-push:
+	$(UV) dvc push
+repro:
+	$(UV) python scripts/pipeline.py repro
+dag:
+	$(UV) dvc dag
+lint:
+	$(UV) pre-commit run --all-files
+format:
+	$(UV) ruff check --fix .
+	$(UV) ruff format .
+	$(UV) mdformat --number README.md AGENTS.md STYLE.md BUGS.md .github/skills wiki notebooks stages scripts tests data/README.md data/aux
+check:
+	uv lock --check
+	$(UV) ruff check .
+	$(UV) ruff format --check .
+	$(UV) mdformat --number --check README.md AGENTS.md STYLE.md BUGS.md .github/skills wiki notebooks stages scripts tests data/README.md data/aux
+	$(UV) python scripts/pipeline.py check
+test:
+	uv run --locked --group test pytest
+coverage:
+	uv run --locked --group coverage coverage run -m pytest
+	uv run --locked --group coverage coverage report -m
+typecheck:
+	uv run --locked --group typing mypy
+clean:
+	uv run --no-project --python {{ minimum_python }} scripts/clean.py

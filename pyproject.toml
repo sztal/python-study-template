@@ -1,0 +1,111 @@
+[project]
+name = "python-study-template"
+version = "2025.12.10.1"
+description = "Copier template for reproducible Python studies"
+readme = "README.md"
+keywords = [
+  "copier",
+  "template",
+]
+license = "MIT"
+license-files = [
+  "LICENSE",
+]
+maintainers = [
+  { name = "Szymon Talaga", email = "stalaga@protonmail.com" },
+]
+authors = [
+  { name = "Szymon Talaga", email = "stalaga@protonmail.com" },
+]
+requires-python = ">=3.13"
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Natural Language :: English",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Topic :: Software Development",
+  "Typing :: Typed",
+]
+dependencies = [
+  "copier>=9.6",
+  "copier-template-extensions>=0.3.2",
+]
+
+[dependency-groups]
+dev = [
+  { include-group = "lint" },
+  { include-group = "test" },
+  { include-group = "type" },
+]
+test = [
+  "coverage[toml]>=7.11",
+  "pytest>=9",
+  "pytest-xdist>=3.8",
+  "pyyaml>=6",
+]
+type = [
+  "mypy>=1.19",
+  { include-group = "test" },
+]
+docs = [
+  "zensical>=0.0.11",
+]
+lint = [
+  "pre-commit>=4.5",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+extend-exclude = [  ]
+lint.select = [
+  "ALL",
+]
+lint.ignore = [
+  "ANN401", # using Any is okay
+  "COM812", # conflicts with formatter
+  "ISC001", # conflicts with formatter
+]
+lint.per-file-ignores."extensions/**" = [
+  "S603", # using subprocess is okay
+]
+lint.per-file-ignores."tests/**" = [
+  "S101", # using assert is okay in tests
+]
+lint.per-file-ignores."tests/test_template_tooling.py" = [
+  "PGH003",
+]
+lint.isort.required-imports = [
+  "from __future__ import annotations",
+]
+lint.pydocstyle.convention = "google"
+lint.future-annotations = true
+
+[tool.pyproject-fmt]
+
+[tool.pytest.ini_options]
+addopts = "-v --tb=short"
+filterwarnings = [
+  "error",
+]
+testpaths = [
+  "tests",
+]
+strict = true
+
+[tool.mypy]
+python_version = "3.13"
+warn_unreachable = true
+enable_error_code = [
+  "ignore-without-code",
+  "redundant-expr",
+  "truthy-bool",
+]
+strict = true
+pretty = true

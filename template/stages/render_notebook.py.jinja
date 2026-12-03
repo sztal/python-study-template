@@ -1,0 +1,53 @@
+"""Execute a percent-cell script or notebook in the project kernel and export HTML."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}import argparse
+import sys
+from pathlib import Path
+
+import jupytext
+import nbformat
+from jupyter_client import KernelManager
+from jupyter_client.kernelspec import KernelSpecManager
+from nbclient import NotebookClient
+from nbconvert import HTMLExporter
+
+from project.paths import NOTEBOOKS, ROOT
+
+
+def render(source: Path, destination: Path) -> None:
+    source = source.resolve()
+    destination = destination.resolve()
+    if not source.is_file() or not source.is_relative_to(ROOT):
+        raise ValueError("Notebook source must be a file inside the study.")
+    if destination == NOTEBOOKS or not destination.is_relative_to(NOTEBOOKS):
+        raise ValueError("Choose an output subdirectory beneath output/notebooks.")
+    for suffix in (".ipynb", ".html"):
+        artifact = destination / f"{source.stem}{suffix}"
+        if artifact.resolve().parent != destination:
+            raise ValueError(f"Artifact escapes its output directory: {artifact}")
+    specs = KernelSpecManager(
+        kernel_dirs=[str(Path(sys.prefix) / "share/jupyter/kernels")],
+        ensure_native_kernel=False,
+    )
+    spec = specs.get_kernel_spec("project")
+    if Path(spec.argv[0]).absolute() != Path(sys.executable).absolute():
+        raise ValueError("Project kernel is stale. Run make init to register it again.")
+    notebook = jupytext.read(source)
+    manager = KernelManager(kernel_name="project", kernel_spec_manager=specs)
+    NotebookClient(notebook, km=manager, timeout=600).execute(
+        cwd=str(ROOT), cleanup_kc=True
+    )
+    destination.mkdir(parents=True, exist_ok=True)
+    nbformat.write(notebook, destination / f"{source.stem}.ipynb")
+    html, _ = HTMLExporter().from_notebook_node(notebook)
+    (destination / f"{source.stem}.html").write_text(html, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    render(args.source, args.destination)

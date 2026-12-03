@@ -1,0 +1,15 @@
+"""Stable study paths, independent of the current working directory."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / "data"
+RAW = DATA / "raw"
+PROC = DATA / "proc"
+AUX = DATA / "aux"
+OUTPUT = ROOT / "output"
+TABLES = OUTPUT / "tables"
+FIGURES = OUTPUT / "figures"
+NOTEBOOKS = OUTPUT / "notebooks"

@@ -1,0 +1,116 @@
+"""Isolate DVC 3.67.1 internals used for current resolved definitions."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}import subprocess
+import sys
+from pathlib import Path
+
+import dvc
+from dvc.repo import Repo
+from dvc.stage import PipelineStage
+
+ROOT = Path(__file__).resolve().parents[1]
+DVC_VERSION = "3.67.1"
+
+
+def repository() -> Repo:
+    if dvc.__version__ != DVC_VERSION:
+        raise RuntimeError(
+            "DVC adapter requires 3.67.1; review it before upgrading DVC."
+        )
+    if not (ROOT / ".dvc/config").is_file():
+        raise RuntimeError("DVC is not initialized. Run make init first.")
+    return Repo(str(ROOT))
+
+
+def local_path(path: str, label: str) -> Path:
+    resolved = Path(path).resolve()
+    if not resolved.is_relative_to(ROOT):
+        raise ValueError(f"{label} escapes the study root: {path}")
+    return resolved
+
+
+def validate() -> None:
+    """Validate expanded current stages without checking data availability."""
+    for name in ("data/raw", "data/proc", "output"):
+        boundary = ROOT / name
+        if boundary.resolve() != boundary:
+            raise ValueError(
+                f"Ownership root {name} must not be relocated by a symlink."
+            )
+    with repository() as repo:
+        outputs: list[tuple[Path, str]] = []
+        for stage in repo.index.stages:
+            label = stage.addressing
+            local_path(stage.wdir, f"Working directory for {label}")
+            raw_metadata = Path(stage.path).resolve() == ROOT / "data/raw.dvc"
+            if raw_metadata and (stage.cmd or stage.deps or len(stage.outs) != 1):
+                raise ValueError(
+                    "data/raw.dvc must be a single raw snapshot with no command or "
+                    "dependencies. Restore its recorded metadata or use make data-add "
+                    "for an intentional new snapshot."
+                )
+            for out in stage.outs:
+                if out.fs.protocol != "local":
+                    raise ValueError(f"External output is forbidden: {label}: {out}")
+                path = local_path(out.fs_path, f"Output of {label}")
+                is_raw = (
+                    not isinstance(stage, PipelineStage)
+                    and raw_metadata
+                    and path == ROOT / "data/raw"
+                )
+                allowed = any(
+                    path != base and path.is_relative_to(base)
+                    for base in (ROOT / "data/proc", ROOT / "output")
+                )
+                if not is_raw and not allowed:
+                    raise ValueError(
+                        f"{label}: output {out} must be strictly beneath "
+                        "data/proc or output; only data/raw.dvc may own data/raw."
+                    )
+                for previous, owner in outputs:
+                    if path.is_relative_to(previous) or previous.is_relative_to(path):
+                        raise ValueError(f"Overlapping outputs: {owner} and {label}.")
+                outputs.append((path, label))
+        repo.index.check_graph()
+
+
+def configure_remote(url: str) -> None:
+    """Use bootstrap defaults only when no effective remote is configured."""
+    with repository() as repo:
+        remotes = repo.config.get("remote", {})
+        default = repo.config.get("core", {}).get("remote")
+        if default:
+            if not remotes.get(default, {}).get("url"):
+                raise ValueError(
+                    f"Default remote {default!r} has no URL. Repair it with "
+                    "dvc remote modify NAME url URL (add --local for this machine)."
+                )
+            # Resolves remote:// aliases and validates backend configuration without I/O.
+            from dvc.fs import get_cloud_fs
+
+            get_cloud_fs(repo.config, name=default)
+            print(f"Preserving effective DVC remote: {default}")
+            return
+        if remotes:
+            raise ValueError(
+                "Remotes exist without a default. Select one with "
+                "dvc remote default NAME (add --local for this machine), then rerun."
+            )
+    if not url.strip():
+        raise ValueError("Set tool.study.dvc-remote-url to a nonempty URL and rerun.")
+    subprocess.run(
+        ["uv", "run", "--locked", "dvc", "remote", "add", "--default", "storage", url],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) != 3 or sys.argv[1] != "remote":
+            raise ValueError("Usage: dvc_adapter.py remote URL")
+        configure_remote(sys.argv[2])
+    except Exception as error:
+        sys.exit(f"DVC remote configuration: {error}")

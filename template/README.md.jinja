@@ -1,0 +1,69 @@
+# {{ project_name }}
+
+{{ project_description }}
+
+This study uses uv for its editable `project` helpers and locked environment,
+DVC for data versions and computations, and Markdown for study documentation.
+
+## Start
+
+Install Git, [uv](https://docs.astral.sh/uv/), and Make. Run:
+
+```sh
+make init
+make check
+```
+
+Initialization selects Python {{ minimum_python }}, creates the environment and
+missing directories, initializes Git and DVC where needed, configures storage,
+snapshots raw data only when no snapshot exists, and installs hooks and a local
+notebook kernel. It is safe to repeat and makes no commit or data transfer.
+An existing Git repository or worktree must be rooted at this directory.
+
+The initial remote is `{{ dvc_remote_url }}`. A remote inside this checkout is
+convenient local storage, **not an independent backup**. Use shared storage when
+collaborators or another machine need the data. See [the workflow](wiki/workflow.md).
+
+## Layout
+
+| Path           | Contents                                                        |
+| -------------- | --------------------------------------------------------------- |
+| `src/project/` | Small, editable, project-local helpers (`import project`)       |
+| `stages/`      | Scripts called by DVC computations and rendering stages         |
+| `scripts/`     | Setup, validation, acquisition, and other utilities             |
+| `notebooks/`   | Exploratory sources; prefer `.py` percent-cell scripts          |
+| `tests/`       | Optional tests for local helpers                                |
+| `data/raw/`    | Original inputs, Git-ignored, versioned by `data/raw.dvc`       |
+| `data/proc/`   | Computed datasets/models, Git-ignored, owned by DVC stages      |
+| `data/aux/`    | Small curated inputs tracked by Git                             |
+| `data/remote/` | Default DVC storage, ignored by Git and DVC                     |
+| `output/`      | Generated tables, figures, and notebooks, Git-ignored           |
+| `wiki/`        | Questions, provenance, methods, workflow, and recorded findings |
+
+Pipeline outputs must be strictly beneath `data/proc/` or `output/`.
+Raw inputs are never computational outputs. Each stage owns distinct files or
+subdirectories; do not snapshot the enclosing `data/proc` or `output` directories.
+
+## Commands
+
+| Command                            | Purpose                                                         |
+| ---------------------------------- | --------------------------------------------------------------- |
+| `make init`                        | Initialize or restore the environment without resetting state   |
+| `make data-add`                    | Explicitly record the current raw data snapshot                 |
+| `make data-status`                 | Inspect data and pipeline changes                               |
+| `make data-pull`, `make data-push` | Explicitly transfer DVC data                                    |
+| `make repro [STAGE=name]`          | Validate ownership and raw snapshot, then reproduce             |
+| `make dag`                         | Show the pipeline graph                                         |
+| `make lint`, `make format`         | Run hooks or format source                                      |
+| `make check`                       | Check formatting, lock consistency, and pipeline declarations   |
+| `make test`, `make coverage`       | Test local helpers, optionally report coverage                  |
+| `make typecheck`                   | Type-check local helpers                                        |
+| `make clean`                       | Remove named tool caches, preserving data, outputs, and storage |
+
+Tests, coverage, and typing install their optional dependency groups on demand.
+There is no coverage threshold. Checks and hooks do not execute the study or
+transfer data; `make check` works before a clone's datasets are downloaded.
+
+Read [the wiki](wiki/README.md), [workflow](wiki/workflow.md),
+[notebook conventions](notebooks/README.md), and [style guide](STYLE.md).
+The pipeline starts empty. No example result is a scientific finding.

@@ -1,0 +1,46 @@
+# Cache
+.cache/
+
+# Python
+*.py[codz]
+__pycache__/
+
+# Python environments
+.nox/
+.tox/
+.venv/
+
+# Python packaging
+*.egg-info/
+build/
+dist/
+
+# Testing
+.coverage
+.coverage.*
+.hypothesis/
+.pytest_cache/
+.testmondata
+.testmondata-*
+htmlcov/
+
+# Type checking
+.dmypy.json
+.mypy_cache/
+
+# Linting
+.ruff_cache/
+
+# Documentation
+/site/
+
+# IDEs
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+
+# Ship the generated project editor configuration.
+!template/.vscode/
+!template/.vscode/*.json

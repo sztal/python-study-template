@@ -1,0 +1,14 @@
+"""An exploratory notebook source; replace it with study-specific questions."""
+
+{% if minimum_python == "3.13" %}from __future__ import annotations
+
+{% endif %}# %% [markdown]
+# # Study setup
+# This example reads configuration only; it reports no study findings.
+# %%
+from project.params import load_params
+from project.paths import ROOT
+
+params = load_params()
+print(f"Study root: {ROOT}")
+print(f"Random seed: {params['seed']}")

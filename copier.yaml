@@ -1,0 +1,86 @@
+_min_copier_version: "9.6.0"
+_subdirectory: template
+_template_suffix: .jinja
+_envops:
+  autoescape: false
+  keep_trailing_newline: true
+_jinja_extensions:
+  - copier_template_extensions.TemplateExtensionLoader
+  - extensions/git.py:GitExtension
+  - extensions/slugify.py:SlugifyExtension
+  - extensions/today.py:TodayExtension
+_preserve_symlinks: true
+_message_after_copy: |
+  {{ project_name }} is ready. Run `cd {{ _copier_conf.dst_path }}` then `make init`.
+  See README.md and wiki/workflow.md for data acquisition and reproduction.
+
+project_name:
+  type: str
+  help: Study name
+  default: My study
+  validator: "{% if not (project_name | slugify) %}Use a name containing letters or numbers.{% endif %}"
+project_description:
+  type: str
+  help: Study description
+  default: A reproducible study.
+user_name:
+  type: str
+  help: Author name
+  default: "{{ git_user_name }}"
+user_email:
+  type: str
+  help: Author email
+  default: "{{ git_user_email }}"
+integration_branch:
+  type: str
+  help: Initial Git branch (existing branches are preserved)
+  default: master
+minimum_python:
+  type: str
+  help: Python minor version for this study
+  default: "3.13"
+  choices:
+    Python 3.13: "3.13"
+    Python 3.14: "3.14"
+    Python 3.15: "3.15"
+dvc_remote_url:
+  type: str
+  help: Initial DVC storage URL (no credentials; configure secrets locally)
+  default: data/remote
+dvc_remote_extra:
+  type: str
+  help: Optional DVC storage backend
+  default: ""
+  choices:
+    Local or HTTP: ""
+    Amazon S3: s3
+    Google Cloud Storage: gs
+    Azure: azure
+    SSH: ssh
+    SSH with GSSAPI: ssh-gssapi
+    Google Drive: gdrive
+    HDFS: hdfs
+    WebHDFS: webhdfs
+    WebHDFS with Kerberos: webhdfs-kerberos
+    WebDAV: webdav
+    Alibaba OSS: oss
+license:
+  type: str
+  help: Code license (record dataset licensing separately)
+  default: MIT
+  choices:
+    Apache License 2.0: Apache-2.0
+    BSD 3-Clause: BSD-3-Clause
+    GNU GPL v3 only: GPL-3.0-only
+    GNU LGPL v3: LGPL-3.0
+    MIT: MIT
+    Mozilla Public License 2.0: MPL-2.0
+    No license: none
+copyright_owner:
+  type: str
+  default: "{{ user_name }}"
+  when: false
+copyright_year:
+  type: str
+  default: "{{ today.year }}"
+  when: false

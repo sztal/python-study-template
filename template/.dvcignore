@@ -1,0 +1,9 @@
+# Keep data/raw, data/proc and output visible to DVC.
+/data/remote/
+.venv/
+**/__pycache__/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
